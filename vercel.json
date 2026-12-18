@@ -1,7 +1,12 @@
 {
-  "regions": ["gru1"],
+  "regions": [
+    "gru1"
+  ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.py" }
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.py"
+    }
   ],
   "functions": {
     "api/index.py": {
@@ -9,12 +14,10 @@
       "excludeFiles": "{tests/**,README.md,API.md,Dockerfile,requirements-dev.txt,*.zip}"
     }
   },
-  "schedules": {
-    "catalog-full-backup": {
-      "schedule": "0 4 * * *",
-      "timezone": "Etc/UTC",
+  "crons": [
+    {
       "path": "/api/cron/full-backup",
-      "requestMethod": "GET"
+      "schedule": "0 4 * * *"
     }
-  }
+  ]
 }
