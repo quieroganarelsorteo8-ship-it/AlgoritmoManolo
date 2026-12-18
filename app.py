@@ -304,7 +304,7 @@ def media(image_id:str,variant:str):
 @app.post("/api/admin/login")
 async def login(request:Request):
     try: body=await request.json(); supplied=str(body.get("password",""))
-    except Exception: raise HTTPException(400,"EnviÃ¡ {password} como JSON")
+    except Exception: raise HTTPException(400,"Enviá {password} como JSON")
     ip=request.client.host if request.client else "unknown"
     ip_hash=hashlib.sha256((SECRET+ip).encode()).hexdigest()
     tick=time.time()
