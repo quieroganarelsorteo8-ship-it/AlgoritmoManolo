@@ -1,0 +1,20 @@
+{
+  "regions": ["gru1"],
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index.py" }
+  ],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{tests/**,README.md,API.md,Dockerfile,requirements-dev.txt,*.zip}"
+    }
+  },
+  "schedules": {
+    "catalog-full-backup": {
+      "schedule": "0 4 * * *",
+      "timezone": "Etc/UTC",
+      "path": "/api/cron/full-backup",
+      "requestMethod": "GET"
+    }
+  }
+}
