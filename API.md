@@ -45,7 +45,7 @@ Todas las rutas `/api/admin/*` salvo el inicio de sesión requieren cookie de se
 - `POST /api/admin/products/reorder` JSON `{ "ids":[...] }`.
 - `GET /api/admin/export?category=bazar` exporta metadatos JSON. No incluye fotos binarias.
 - `POST /api/admin/import` multipart `file` JSON compatible; inserta IDs nuevos como pendientes y rechaza colisiones. No recupera imágenes; para recuperaciÃ³n completa usÃ¡ ZIP.
-- `GET /api/admin/backup` descarga ZIP integral `catalog-backup-v2` con imágenes, productos, categorÃ­as, estados e historial.
+- `GET /api/admin/backup` descarga ZIP integral `catalog-backup-v2` con imágenes, productos, categorías, estados e historial.
 - `POST /api/admin/images/upload-ticket` admite tambiÃ©n `{ "type":"application/zip", "size":..., "purpose":"backup" }` para preparar una carga de respaldo.
 - `POST /api/admin/restore` JSON `{ "key":"incoming/backups/...zip", "confirm":"RESTAURAR CATÁLOGO" }`. Valida el ZIP y reemplaza todo el catálogo en una transacciÃ³n. Usar solo desde la interfaz, tras respaldo previo.
 
