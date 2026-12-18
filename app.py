@@ -27,17 +27,17 @@ MAX_BYTES = int(os.getenv("MAX_UPLOAD_MB", "20")) * 1024 * 1024
 CRON_SECRET = os.getenv("CRON_SECRET", "")
 PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 SECRET = os.getenv("SESSION_SECRET", "")
-CATALOG = [("bazar", "Bazar"), ("libreria", "LibrerÃ­a"), ("jugueteria", "JugueterÃ­a"), ("navidad", "Navidad")]
+CATALOG = [("bazar", "Bazar"), ("libreria", "Librería"), ("jugueteria", "Juguetería"), ("navidad", "Navidad")]
 STATES = {"draft", "pending", "published", "unpublished"}
 if not SECRET or len(SECRET) < 32:
     raise RuntimeError("SESSION_SECRET debe estar configurada con al menos 32 caracteres")
 if not DATABASE_URL or not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-    raise RuntimeError("ConfigurÃ¡ DATABASE_URL, SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY")
+    raise RuntimeError("Configurá DATABASE_URL, SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY")
 if os.getenv("VERCEL") and os.getenv("COOKIE_SECURE", "1") != "1":
     raise RuntimeError("COOKIE_SECURE=1 es obligatorio bajo Vercel/HTTPS")
 if not PASSWORD or len(PASSWORD)<16:
     raise RuntimeError("ADMIN_PASSWORD debe tener al menos 16 caracteres")
-app = FastAPI(title="Administrador de catÃ¡logo", version="1.0.0", description="API privada de administraciÃ³n y catÃ¡logo pÃºblico.")
+app = FastAPI(title="Administrador de catálogo", version="1.0.0", description="API privada de administración y catálogo público.")
 app.add_middleware(SessionMiddleware, secret_key=SECRET, session_cookie="catalog_session", same_site="strict", https_only=os.getenv("COOKIE_SECURE", "1") == "1", max_age=60 * 60 * 8)
 origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
 if origins:
@@ -89,11 +89,11 @@ init()
 
 def require_admin(request: Request):
     if not request.session.get("admin"):
-        raise HTTPException(401, "IniciÃ¡ sesiÃ³n para continuar")
+        raise HTTPException(401, "Iniciá sesión para continuar")
 
 def resolve_category(c, value):
     row = c.execute("SELECT id FROM categories WHERE id=? OR slug=?", (value, value)).fetchone()
-    if not row: raise HTTPException(422, "SeleccionÃ¡ una categorÃ­a vÃ¡lida")
+    if not row: raise HTTPException(422, "Seleccioná una categorÃ­a vÃ¡lida")
     return row["id"]
 
 def public_row(c, row, base_url=""):
@@ -105,10 +105,10 @@ def file_image(upload: UploadFile):
     return process_image(content)
 
 def process_image(content):
-    if not content or len(content) > MAX_BYTES: raise HTTPException(413, "La imagen estÃ¡ vacÃ­a o supera el lÃ­mite de tamaÃ±o")
+    if not content or len(content) > MAX_BYTES: raise HTTPException(413, "La imagen está vacÃ­a o supera el límite de tamaño")
     try:
         image = Image.open(io.BytesIO(content)); fmt = (image.format or "").upper()
-        if fmt not in {"JPEG","PNG","WEBP"}: raise HTTPException(415,"Formato no permitido. UsÃ¡ JPG, PNG o WEBP")
+        if fmt not in {"JPEG","PNG","WEBP"}: raise HTTPException(415,"Formato no permitido. Usá JPG, PNG o WEBP")
         if image.width * image.height > 50_000_000: raise HTTPException(413,"La imagen tiene demasiados pÃ­xeles")
         image = ImageOps.exif_transpose(image).convert("RGB")
     except (UnidentifiedImageError, OSError): raise HTTPException(415,"El archivo no es una imagen vÃ¡lida")
@@ -127,9 +127,9 @@ def process_image(content):
 
 def finalize_upload(key):
     if not key.startswith("incoming/") or ".." in key:
-        raise HTTPException(422,"Referencia de carga invÃ¡lida")
+        raise HTTPException(422,"Referencia de carga inválida")
     content=storage_get(key)
-    if len(content)>MAX_BYTES: raise HTTPException(413,"La imagen supera el tamaÃ±o permitido")
+    if len(content)>MAX_BYTES: raise HTTPException(413,"La imagen supera el tamaño permitido")
     result=process_image(content)
     storage_delete(key)
     return result
@@ -142,11 +142,11 @@ def storage_headers(mime=None):
 def storage_put(key,data,mime):
     url=f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{key}"
     r=requests.put(url,data=data,headers={**storage_headers(mime),"x-upsert":"true"},timeout=30)
-    if r.status_code not in (200,201): raise HTTPException(502,"No se pudo guardar la fotografÃ­a en el almacenamiento")
+    if r.status_code not in (200,201): raise HTTPException(502,"No se pudo guardar la fotografía en el almacenamiento")
 
 def storage_get(key):
     r=requests.get(f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{key}",headers=storage_headers(),timeout=25)
-    if r.status_code!=200: raise HTTPException(502,"No se pudo recuperar la fotografÃ­a")
+    if r.status_code!=200: raise HTTPException(502,"No se pudo recuperar la fotografía")
     return r.content
 
 def storage_delete(key):
@@ -165,7 +165,7 @@ def build_backup():
         for image in images:
             for variant in ("original","web","thumb"):
                 key=image[variant]; data=storage_get(key); total+=len(data)
-                if total>280*1024*1024: raise HTTPException(413,"El respaldo integral supera el lÃ­mite seguro de 280 MB")
+                if total>280*1024*1024: raise HTTPException(413,"El respaldo integral supera el límite seguro de 280 MB")
                 z.writestr("objects/"+key,data)
         payload={"format":"catalog-backup-v2","categories":categories,"products":products,"images":images,"history":history}
         z.writestr("catalog.json",json.dumps(payload,ensure_ascii=False,default=str,separators=(",",":")))
@@ -178,16 +178,16 @@ async def upload_ticket(request:Request):
     body=await request.json(); mime=str(body.get("type", "")); purpose=body.get("purpose")
     ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}.get(mime)
     if purpose=="backup":
-        if mime!="application/zip" or int(body.get("size",0))<=0 or int(body.get("size",0))>300*1024*1024: raise HTTPException(422,"Respaldo ZIP no vÃ¡lido o supera 300 MB")
+        if mime!="application/zip" or int(body.get("size",0))<=0 or int(body.get("size",0))>300*1024*1024: raise HTTPException(422,"Respaldo ZIP no válido o supera 300 MB")
         key=f"incoming/backups/{uuid.uuid4().hex}.zip"
     else:
-        if not ext or int(body.get("size",0))<=0 or int(body.get("size",0))>MAX_BYTES: raise HTTPException(422,"Archivo no vÃ¡lido o fuera del lÃ­mite")
+        if not ext or int(body.get("size",0))<=0 or int(body.get("size",0))>MAX_BYTES: raise HTTPException(422,"Archivo no válido o fuera del límite")
         key=f"incoming/{uuid.uuid4().hex}.{ext}"
     url=f"{SUPABASE_URL}/storage/v1/object/upload/sign/{SUPABASE_BUCKET}/{key}"
     r=requests.post(url,headers={**storage_headers(),"x-upsert":"false"},timeout=15)
     if r.status_code not in (200,201): raise HTTPException(502,"No se pudo iniciar la carga segura")
     signed=r.json(); signed_url=signed.get("url") or signed.get("signedURL")
-    if not signed_url: raise HTTPException(502,"El almacenamiento no devolviÃ³ URL de carga")
+    if not signed_url: raise HTTPException(502,"El almacenamiento no devolvió URL de carga")
     if signed_url.startswith("/"): signed_url=SUPABASE_URL+"/storage/v1"+signed_url
     project_ref=urlsplit(SUPABASE_URL).hostname.split(".")[0]
     tus_host=f"https://{project_ref}.storage.supabase.co"
@@ -196,7 +196,7 @@ async def upload_ticket(request:Request):
 @app.post("/api/admin/images/check")
 async def check_images(request:Request):
     require_admin(request); body=await request.json(); digests=body.get("digests",[])
-    if not isinstance(digests,list) or len(digests)>250: raise HTTPException(422,"Lote de hashes invÃ¡lido")
+    if not isinstance(digests,list) or len(digests)>250: raise HTTPException(422,"Lote de hashes inválido")
     digests=[str(x) for x in digests if len(str(x))==64 and all(ch in "0123456789abcdef" for ch in str(x).lower())]
     if not digests:return {"duplicates":[]}
     with db() as c:
@@ -209,24 +209,24 @@ async def restore_backup(request:Request):
     body=await request.json()
     if body.get("confirm")!="RESTAURAR CATÃLOGO": raise HTTPException(422,"La confirmaciÃ³n no coincide")
     key=str(body.get("key",""))
-    if not key.startswith("incoming/backups/") or ".." in key: raise HTTPException(422,"Referencia de respaldo invÃ¡lida")
+    if not key.startswith("incoming/backups/") or ".." in key: raise HTTPException(422,"Referencia de respaldo inválida")
     raw=storage_get(key)
     if len(raw)>300*1024*1024: raise HTTPException(413,"El respaldo supera 300 MB")
     image_assets={}
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            if z.testzip(): raise ValueError("ZIP daÃ±ado")
-            if len(z.infolist())>300001 or sum(x.file_size for x in z.infolist())>700*1024*1024: raise ValueError("El contenido expandido supera el lÃ­mite")
+            if z.testzip(): raise ValueError("ZIP dañado")
+            if len(z.infolist())>300001 or sum(x.file_size for x in z.infolist())>700*1024*1024: raise ValueError("El contenido expandido supera el límite")
             payload=json.loads(z.read("catalog.json"))
             if payload.get("format")!="catalog-backup-v2": raise ValueError("Formato no compatible")
             categories=payload["categories"]; products=payload["products"]; images=payload["images"]; history=payload.get("history",[])
-            if not all(isinstance(v,list) for v in (categories,products,images,history)): raise ValueError("Estructura invÃ¡lida")
-            if len(products)>100000 or len(images)>100000 or len(categories)>1000: raise ValueError("LÃ­mites del respaldo excedidos")
+            if not all(isinstance(v,list) for v in (categories,products,images,history)): raise ValueError("Estructura inválida")
+            if len(products)>100000 or len(images)>100000 or len(categories)>1000: raise ValueError("Límites del respaldo excedidos")
             cat_ids={c["id"] for c in categories}; img_ids={i["id"] for i in images}; prod_ids=set()
-            if len(cat_ids)!=len(categories) or len(img_ids)!=len(images): raise ValueError("IDs de categorÃ­as o imÃ¡genes duplicados")
+            if len(cat_ids)!=len(categories) or len(img_ids)!=len(images): raise ValueError("IDs de categorías o imágenes duplicados")
             for product in products:
                 ident=str(uuid.UUID(product["id"]))
-                if ident in prod_ids or product["category_id"] not in cat_ids or product["status"] not in STATES: raise ValueError("Producto duplicado o invÃ¡lido")
+                if ident in prod_ids or product["category_id"] not in cat_ids or product["status"] not in STATES: raise ValueError("Producto duplicado o inválido")
                 if product.get("image_id") and product["image_id"] not in img_ids: raise ValueError("Imagen de producto faltante")
                 if product["status"]=="published" and (not product["name"] or not product["price"] or not product.get("image_id") or Decimal(str(product["price"]))<=0): raise ValueError("Hay publicados incompletos")
                 prod_ids.add(ident)
@@ -235,10 +235,10 @@ async def restore_backup(request:Request):
                 original=z.read("objects/"+image["original"])
                 if hashlib.sha256(original).hexdigest()!=image["digest"]: raise ValueError("El hash de una foto no coincide")
                 for variant in ("original","web","thumb"):
-                    if not __import__("re").fullmatch(r"[0-9a-f]{64}/(?:original\.(?:jpg|png|webp)|web\.webp|thumb\.webp)",image[variant]): raise ValueError("Ruta de imagen invÃ¡lida")
+                    if not __import__("re").fullmatch(r"[0-9a-f]{64}/(?:original\.(?:jpg|png|webp)|web\.webp|thumb\.webp)",image[variant]): raise ValueError("Ruta de imagen inválida")
                     data=z.read("objects/"+image[variant]); Image.open(io.BytesIO(data)).verify(); image_assets[image[variant]]=data
     except HTTPException: raise
-    except Exception as exc: raise HTTPException(422,"Respaldo invÃ¡lido, incompleto o daÃ±ado") from exc
+    except Exception as exc: raise HTTPException(422,"Respaldo inválido, incompleto o dañado") from exc
     old=[]
     for image in images:
         for variant in ("original","web","thumb"):
@@ -310,7 +310,7 @@ async def login(request:Request):
     tick=time.time()
     with db() as c:
         row=c.execute("SELECT attempts,window_start,blocked_until FROM login_attempts WHERE ip_hash=? FOR UPDATE",(ip_hash,)).fetchone()
-        if row and row["blocked_until"]>tick: raise HTTPException(429,"Demasiados intentos. ProbÃ¡ mÃ¡s tarde.")
+        if row and row["blocked_until"]>tick: raise HTTPException(429,"Demasiados intentos. Probá mÃ¡s tarde.")
         attempts=0 if not row or tick-row["window_start"]>900 else row["attempts"]
         window=tick if not row or tick-row["window_start"]>900 else row["window_start"]
     # Password stays in server environment; constant-time comparison limits timing leakage.
@@ -318,7 +318,7 @@ async def login(request:Request):
         attempts+=1; blocked=tick+900 if attempts>=5 else 0
         with db() as c:
             c.execute("INSERT INTO login_attempts(ip_hash,attempts,window_start,blocked_until) VALUES(?,?,?,?) ON CONFLICT(ip_hash) DO UPDATE SET attempts=excluded.attempts,window_start=excluded.window_start,blocked_until=excluded.blocked_until",(ip_hash,attempts,window,blocked))
-        raise HTTPException(401,"ContraseÃ±a incorrecta")
+        raise HTTPException(401,"Contraseña incorrecta")
     with db() as c: c.execute("DELETE FROM login_attempts WHERE ip_hash=?",(ip_hash,))
     request.session.clear(); request.session["admin"]=True
     return {"ok":True}
@@ -338,7 +338,7 @@ def admin_categories(request:Request):
 async def add_category(request:Request):
     require_admin(request); body=await request.json()
     slug=str(body.get("slug","")).strip().lower(); name=str(body.get("name","")).strip()
-    if not slug or not slug.replace("-","").isalnum() or not name: raise HTTPException(422,"IndicÃ¡ un nombre y un identificador simple para la categorÃ­a")
+    if not slug or not slug.replace("-","").isalnum() or not name: raise HTTPException(422,"Indicá un nombre y un identificador simple para la categorÃ­a")
     with db() as c:
         if c.execute("SELECT 1 FROM categories WHERE slug=?",(slug,)).fetchone(): raise HTTPException(409,"Ya existe esa categorÃ­a")
         c.execute("INSERT INTO categories(id,slug,name,position) VALUES(?,?,?,COALESCE((SELECT MAX(position)+1 FROM categories),0))",(slug,slug,name))
@@ -347,7 +347,7 @@ async def add_category(request:Request):
 @app.post("/api/admin/products/reorder")
 async def reorder(request:Request):
     require_admin(request); body=await request.json(); ids=body.get("ids",[])
-    if not isinstance(ids,list) or len(ids)>500: raise HTTPException(422,"Lista de orden invÃ¡lida")
+    if not isinstance(ids,list) or len(ids)>500: raise HTTPException(422,"Lista de orden inválida")
     with db() as c:
         for position,ident in enumerate(ids):
             c.execute("UPDATE products SET position=?,updated_at=? WHERE id=?",(position,now(),ident))
@@ -366,12 +366,12 @@ def summary(request:Request):
 def admin_products(request:Request,q:str="",category:str|None=None,status:str|None=None,sort:str="manual",page:int=1,limit:int=100):
     require_admin(request); page=max(page,1); limit=min(max(limit,1),250)
     order={"manual":"p.position,p.created_at DESC","name":"p.name COLLATE NOCASE","price_asc":"p.price ASC","price_desc":"p.price DESC","created":"p.created_at DESC","updated":"p.updated_at DESC"}.get(sort)
-    if not order: raise HTTPException(422,"Orden invÃ¡lido")
+    if not order: raise HTTPException(422,"Orden inválido")
     where=[]; args=[]
     if q.strip(): where.append("p.name ILIKE ? ESCAPE '\\'"); args.append("%"+q.strip().replace("%","\\%").replace("_","\\_")+"%")
     if category: where.append("c.slug=?"); args.append(category.lower())
     if status:
-        if status not in STATES: raise HTTPException(422,"Estado invÃ¡lido")
+        if status not in STATES: raise HTTPException(422,"Estado inválido")
         where.append("p.status=?"); args.append(status)
     clause=" WHERE "+" AND ".join(where) if where else ""
     with db() as c:
@@ -392,8 +392,8 @@ def admin_image(image_id:str,request:Request):
         return Response(storage_get(r["thumb"]),media_type="image/webp",headers={"Cache-Control":"private, no-store"})
 
 def clean_status(status, complete):
-    if status not in STATES: raise HTTPException(422,"Estado invÃ¡lido")
-    if status=="published" and not complete: raise HTTPException(422,"CompletÃ¡ nombre, precio, categorÃ­a y fotografÃ­a antes de publicar")
+    if status not in STATES: raise HTTPException(422,"Estado inválido")
+    if status=="published" and not complete: raise HTTPException(422,"Completá nombre, precio, categorÃ­a y fotografía antes de publicar")
     return status
 
 @app.post("/api/admin/products")
@@ -401,14 +401,14 @@ async def create_product(request:Request,name:str=Form(""),price:str=Form(""),ca
     require_admin(request)
     name=name.strip(); price=price.strip()
     try: amount=Decimal(price.replace(",",".")) if price else None
-    except InvalidOperation: raise HTTPException(422,"El precio debe ser numÃ©rico")
+    except InvalidOperation: raise HTTPException(422,"El precio debe ser numérico")
     if amount is not None and (not amount.is_finite() or amount<=0): raise HTTPException(422,"El precio debe ser mayor que cero")
-    if amount is not None and amount.as_tuple().exponent < -2: raise HTTPException(422,"El precio admite como mÃ¡ximo dos decimales")
-    if amount is not None and amount>Decimal("999999999999.99"): raise HTTPException(422,"El precio supera el mÃ¡ximo permitido")
-    if status not in STATES: raise HTTPException(422,"Estado invÃ¡lido")
+    if amount is not None and amount.as_tuple().exponent < -2: raise HTTPException(422,"El precio admite como máximo dos decimales")
+    if amount is not None and amount>Decimal("999999999999.99"): raise HTTPException(422,"El precio supera el máximo permitido")
+    if status not in STATES: raise HTTPException(422,"Estado inválido")
     with db() as c:
         cat=resolve_category(c,category_id)
-        if status=="published" and not (name and amount and (image_key or (image and image.filename))): raise HTTPException(422,"CompletÃ¡ nombre, precio y fotografÃ­a antes de publicar")
+        if status=="published" and not (name and amount and (image_key or (image and image.filename))): raise HTTPException(422,"Completá nombre, precio y fotografía antes de publicar")
         img=resolve_image(image,image_key)
         if img: c.execute("INSERT OR IGNORE INTO images VALUES(?,?,?,?,?)",(img["id"],img["digest"],img["original"],img["web"],img["thumb"]))
         complete=bool(name and amount and img)
@@ -427,10 +427,10 @@ async def update_product(product_id:str,request:Request,name:str|None=Form(None)
         nm=row["name"] if name is None else name.strip()
         pr=str(row["price"]) if price is None and row["price"] is not None else ("" if price is None else price.strip())
         try: amount=Decimal(pr.replace(",",".")) if pr else None
-        except InvalidOperation: raise HTTPException(422,"El precio debe ser numÃ©rico")
+        except InvalidOperation: raise HTTPException(422,"El precio debe ser numérico")
         if amount is not None and (not amount.is_finite() or amount<=0): raise HTTPException(422,"El precio debe ser mayor que cero")
-        if amount is not None and amount.as_tuple().exponent < -2: raise HTTPException(422,"El precio admite como mÃ¡ximo dos decimales")
-        if amount is not None and amount>Decimal("999999999999.99"): raise HTTPException(422,"El precio supera el mÃ¡ximo permitido")
+        if amount is not None and amount.as_tuple().exponent < -2: raise HTTPException(422,"El precio admite como máximo dos decimales")
+        if amount is not None and amount>Decimal("999999999999.99"): raise HTTPException(422,"El precio supera el máximo permitido")
         cat=resolve_category(c,category_id_value) if category_id_value else row["category_id"]
         img=resolve_image(image,image_key)
         if img: c.execute("INSERT OR IGNORE INTO images VALUES(?,?,?,?,?)",(img["id"],img["digest"],img["original"],img["web"],img["thumb"]))
@@ -477,8 +477,8 @@ def duplicate_product(product_id:str,request:Request):
 @app.post("/api/admin/products/bulk")
 async def bulk(request:Request):
     require_admin(request); body=await request.json(); ids=list(dict.fromkeys(body.get("ids",[]))); action=body.get("action")
-    if not ids: raise HTTPException(422,"SeleccionÃ¡ productos")
-    if len(ids)>500: raise HTTPException(413,"MÃ¡ximo 500 productos por operaciÃ³n")
+    if not ids: raise HTTPException(422,"Seleccioná productos")
+    if len(ids)>500: raise HTTPException(413,"Máximo 500 productos por operaciÃ³n")
     with db() as c:
         rows=c.execute("SELECT * FROM products WHERE id IN ("+",".join("?" for _ in ids)+")",ids).fetchall()
         if action=="delete":
@@ -490,7 +490,7 @@ async def bulk(request:Request):
         elif action in {"publish","unpublish"}:
             for r in rows:
                 st="published" if action=="publish" else "unpublished"
-                if st=="published" and not (r["name"] and r["price"] and r["image_id"]): raise HTTPException(422,f"CompletÃ¡ el producto {r['name'] or r['id']} antes de publicar")
+                if st=="published" and not (r["name"] and r["price"] and r["image_id"]): raise HTTPException(422,f"Completá el producto {r['name'] or r['id']} antes de publicar")
                 add_history(c,r,"status_changed")
                 c.execute("UPDATE products SET status=?,updated_at=? WHERE id=?",(st,now(),r["id"]))
         else: raise HTTPException(422,"AcciÃ³n masiva no vÃ¡lida")
@@ -511,7 +511,7 @@ async def import_json(request:Request,file:UploadFile=File(...)):
     require_admin(request)
     try: data=json.loads((await file.read(15*1024*1024)).decode("utf-8")); items=data["items"]
     except Exception: raise HTTPException(422,"El JSON debe incluir items[]")
-    if not isinstance(items,list) or len(items)>5000: raise HTTPException(422,"Lista de productos invÃ¡lida (mÃ¡ximo 5000)")
+    if not isinstance(items,list) or len(items)>5000: raise HTTPException(422,"Lista de productos inválida (máximo 5000)")
     # Validate the entire payload before writing any rows.
     validated=[]
     with db() as c:
@@ -519,14 +519,14 @@ async def import_json(request:Request,file:UploadFile=File(...)):
             try:
                 nm=str(x["name"]).strip(); amt=Decimal(str(x["price"])); cat=resolve_category(c,str(x["category"].get("slug") if isinstance(x["category"],dict) else x["category"])); ident=str(uuid.UUID(str(x["id"])))
                 if not nm or not amt.is_finite() or amt<=0 or amt>Decimal("999999999999.99") or amt.as_tuple().exponent < -2: raise ValueError()
-            except Exception: raise HTTPException(422,"Hay productos con ID, nombre, precio o categorÃ­a invÃ¡lidos")
+            except Exception: raise HTTPException(422,"Hay productos con ID, nombre, precio o categorÃ­a inválidos")
             validated.append((ident,nm,str(amt),cat))
         if len({x[0] for x in validated})<len(validated): raise HTTPException(422,"El archivo contiene IDs repetidos")
         existing={r["id"] for r in c.execute("SELECT id FROM products")}
         if any(x[0] in existing for x in validated): raise HTTPException(409,"Hay IDs ya existentes; la importaciÃ³n se cancelÃ³ sin cambios")
         for ident,nm,price,cat in validated:
             stamp=now(); c.execute("INSERT INTO products(id,name,price,category_id,status,created_at,updated_at) VALUES(?,?,?,?,'pending',?,?)",(ident,nm,price,cat,stamp,stamp))
-    return {"ok":True,"imported":len(validated),"note":"Se importaron como pendientes; vinculÃ¡ sus fotografÃ­as desde el administrador."}
+    return {"ok":True,"imported":len(validated),"note":"Se importaron como pendientes; vinculá sus fotografías desde el administrador."}
 
 @app.get("/api/admin/backup")
 def backup(request:Request):
@@ -564,23 +564,23 @@ def scheduled_full_backup(request:Request):
 @app.get("/",response_class=HTMLResponse)
 def home(): return HTML
 
-HTML = r'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CatÃ¡logo Â· AdministraciÃ³n</title><style>
+HTML = r'''<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CatÃ¡logo · Administración</title><style>
 :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2524;background:#f5f6f3;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;background:#215e4a;color:white;font-weight:650}button:hover{background:#174634}button.secondary{background:#e7ebe7;color:#24312d}button.danger{background:#a53535}.shell{max-width:1440px;margin:auto;padding:26px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.brand{font-size:22px;font-weight:750;letter-spacing:-.5px}.muted{color:#728079;font-size:13px}.actions{display:flex;gap:9px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}.stat,.panel{background:white;border:1px solid #e6e9e4;border-radius:14px;padding:17px}.stat b{display:block;font-size:25px;margin-top:6px}.layout{display:grid;grid-template-columns:220px 1fr;gap:18px}.side{background:white;border:1px solid #e6e9e4;border-radius:14px;padding:12px;height:max-content}.nav{display:flex;justify-content:space-between;width:100%;background:none;color:#33413b;text-align:left;margin:3px 0}.nav.active{background:#e9f2ec;color:#14543c}.main{min-width:0}.toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.toolbar input{flex:1;min-width:170px}.field{border:1px solid #d9dfd9;border-radius:9px;padding:10px 12px;background:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:13px}.card{border:1px solid #e4e8e3;border-radius:12px;background:white;overflow:hidden}.card img{width:100%;height:190px;object-fit:contain;background:#f2f3f0}.cardbody{padding:12px}.cardtitle{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.price{font-size:15px;margin:5px 0}.badge{font-size:11px;border-radius:99px;padding:4px 8px;background:#edf0ee;color:#53605a}.cardfoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.list{width:100%;border-collapse:collapse;background:white;border-radius:12px;overflow:hidden}.list th,.list td{text-align:left;padding:10px;border-bottom:1px solid #edf0ed;font-size:14px}.list img{width:48px;height:48px;object-fit:contain;background:#f3f4f2;border-radius:7px}.drop{border:1px dashed #aab7ac;border-radius:12px;text-align:center;padding:18px;background:#f9faf8}.drop.over{background:#e6f3e9}.review{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0}.reviewitem{background:#fff;border:1px solid #e2e7e1;padding:10px;border-radius:11px}.reviewitem img{width:100%;height:130px;object-fit:contain}.reviewitem input,.reviewitem select{width:100%;margin:5px 0}.modal{position:fixed;inset:0;background:#16201c80;display:grid;place-items:center;padding:15px;z-index:3}.dialog{background:white;padding:22px;border-radius:15px;width:min(560px,100%);max-height:94vh;overflow:auto}.dialog h2{margin-top:0}.formrow{display:grid;gap:6px;margin:11px 0}.formrow input,.formrow select{width:100%}.preview{height:200px;width:100%;object-fit:contain;background:#f1f3f0;border-radius:10px}.hidden{display:none!important}.empty{text-align:center;padding:50px 15px;color:#708079}.notice{padding:10px 13px;background:#f2f3ef;border-radius:9px;margin:10px 0}.selection{display:flex;gap:8px;align-items:center}.pager{display:flex;justify-content:center;gap:10px;padding:18px}.login{max-width:400px;margin:12vh auto}.toast{position:fixed;bottom:18px;right:18px;padding:12px 17px;border-radius:10px;background:#183e30;color:white;z-index:5}@media(max-width:760px){.shell{padding:14px}.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.side{display:flex;overflow:auto}.nav{white-space:nowrap;width:auto;gap:12px}.top{align-items:flex-start;gap:12px}.brand{font-size:19px}.actions{flex-wrap:wrap;justify-content:end}.list th:nth-child(4),.list td:nth-child(4){display:none}}
 </style></head><body><div id="app" class="shell"></div><div id="overlay"></div><script>
 let cats=[];const money=n=>n==null?'â€”':new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(n), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), stateNames={draft:'Borrador',pending:'Pendiente',published:'Publicado',unpublished:'Despublicado'};
 let S={category:null,mode:'grid',q:'',status:'',sort:'manual',page:1,selected:new Set(),items:[],summary:null};
-async function api(url,opt={}){let r=await fetch(url,{credentials:'same-origin',...opt});if(r.status===401){showLogin();throw Error('IniciÃ¡ sesiÃ³n')}if(!r.ok){let j=await r.json().catch(()=>({}));throw Error(j.detail||'OcurriÃ³ un error')}return r.headers.get('content-type')?.includes('json')?r.json():r}
+async function api(url,opt={}){let r=await fetch(url,{credentials:'same-origin',...opt});if(r.status===401){showLogin();throw Error('Iniciá sesión')}if(!r.ok){let j=await r.json().catch(()=>({}));throw Error(j.detail||'Ocurrió un error')}return r.headers.get('content-type')?.includes('json')?r.json():r}
 function toast(s){let x=document.createElement('div');x.className='toast';x.textContent=s;document.body.append(x);setTimeout(()=>x.remove(),2800)}
 async function uploadTicket(file,purpose){return api('/api/admin/images/upload-ticket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,type:file.type||'application/zip',size:file.size,purpose})})}
-function tusTransfer(file,ticket,onprogress){return new Promise((resolve,reject)=>{if(!ticket.token||!ticket.tusEndpoint)return reject(Error('El almacenamiento no habilitÃ³ carga reanudable'));let meta=[['bucketName',ticket.bucket],['objectName',ticket.key],['contentType',file.type||'application/octet-stream'],['cacheControl','3600']].map(([k,v])=>k+' '+btoa(unescape(encodeURIComponent(v)))).join(',');let location='',offset=0,chunk=6*1024*1024,attempts=0;function req(method,url,headers,body,done){let x=new XMLHttpRequest();x.open(method,url);Object.entries(headers).forEach(([k,v])=>x.setRequestHeader(k,v));x.onload=()=>done(null,x);x.onerror=()=>done(Error('Error de red durante la carga'));x.send(body||null)}function retry(){if(++attempts>5)return reject(Error('No se pudo reanudar la carga despuÃ©s de varios intentos'));req('HEAD',location,{'Tus-Resumable':'1.0.0'},null,(err,x)=>{if(err||x.status<200||x.status>=300)return setTimeout(retry,1000*attempts);offset=Number(x.getResponseHeader('Upload-Offset')||0);send()})}function send(){if(offset>=file.size)return resolve();let end=Math.min(offset+chunk,file.size),part=file.slice(offset,end),before=offset;let x=new XMLHttpRequest();x.open('PATCH',location);x.setRequestHeader('Tus-Resumable','1.0.0');x.setRequestHeader('Upload-Offset',String(offset));x.setRequestHeader('Content-Type','application/offset+octet-stream');x.upload.onprogress=e=>{if(e.lengthComputable&&onprogress)onprogress(Math.min(1,(before+e.loaded)/file.size))};x.onload=()=>{if(x.status>=200&&x.status<300){offset=Number(x.getResponseHeader('Upload-Offset')||end);attempts=0;if(onprogress)onprogress(Math.min(1,offset/file.size));send()}else if(x.status===409||x.status>=500){attempts=0;retry()}else reject(Error('FallÃ³ el tramo de carga ('+x.status+')'))};x.onerror=retry;x.send(part)}req('POST',ticket.tusEndpoint,{'Tus-Resumable':'1.0.0','Upload-Length':String(file.size),'Upload-Metadata':meta,'x-signature':ticket.token},null,(err,x)=>{if(err)return reject(err);if(x.status<200||x.status>=300)return reject(Error('No se pudo iniciar la carga reanudable ('+x.status+')'));location=x.getResponseHeader('Location');if(!location)return reject(Error('Storage no devolviÃ³ la URL TUS'));if(location.startsWith('/'))location=new URL(location,ticket.tusEndpoint).href;send()})})}
-function transfer(file,ticket,onprogress){if(file.size>6*1024*1024&&ticket.tusEndpoint)return tusTransfer(file,ticket,onprogress);return new Promise((resolve,reject)=>{let xhr=new XMLHttpRequest(),url=ticket.uploadUrl;if(ticket.token&&!url.includes('token='))url+=(url.includes('?')?'&':'?')+'token='+encodeURIComponent(ticket.token);xhr.open('PUT',url);xhr.setRequestHeader('Content-Type',file.type||'application/zip');xhr.upload.onprogress=e=>{if(e.lengthComputable&&onprogress)onprogress(e.loaded/e.total)};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error('FallÃ³ la carga directa ('+xhr.status+')'));xhr.onerror=()=>reject(Error('Error de red durante la carga'));xhr.send(file)})}
-function showLogin(){document.getElementById('app').innerHTML=`<section class="panel login"><div class="brand">AdministraciÃ³n del catÃ¡logo</div><p class="muted">Acceso privado</p><form id="login"><label class="formrow">ContraseÃ±a<input class="field" type="password" name="password" required autofocus></label><button>Ingresar</button><p id="err" class="muted"></p></form></section>`;document.getElementById('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:new FormData(e.target).get('password')})});render()}catch(x){document.getElementById('err').textContent=x.message}}}
-async function render(){try{S.summary=await api('/api/admin/summary');cats=(await api('/api/admin/categories')).items.map(c=>[c.slug,c.name])}catch{return}document.getElementById('app').innerHTML=`<header class="top"><div><div class="brand">CatÃ¡logo</div><div class="muted">AdministraciÃ³n privada</div></div><div class="actions"><button class="secondary" id="bulkUpload">ï¼‹ Carga masiva</button><button id="add">ï¼‹ Producto</button></div></header><section class="stats">${[['Productos',S.summary.total],['Pendientes de completar',S.summary.incomplete],['Publicados',S.summary.published],['Sin publicar',S.summary.total-S.summary.published]].map(([a,b])=>`<div class="stat"><span class="muted">${a}</span><b>${b}</b></div>`).join('')}</section><div class="layout"><aside class="side"><button class="nav ${!S.category?'active':''}" data-cat="">Todo el catÃ¡logo <span>${S.summary.total}</span></button>${S.summary.categories.map(c=>`<button class="nav ${S.category===c.slug?'active':''}" data-cat="${c.slug}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}<button class="nav" id="backup">Descargar respaldo</button><button class="nav" id="restore">Restaurar ZIP</button><button class="nav" id="export">Exportar JSON</button><button class="nav" id="logout">Cerrar sesiÃ³n</button></aside><main class="main"><div class="toolbar"><input id="search" class="field" placeholder="Buscar productosâ€¦" value="${esc(S.q)}"><select id="status" class="field"><option value="">Todos los estados</option>${Object.entries(stateNames).map(([k,v])=>`<option value="${k}" ${S.status===k?'selected':''}>${v}</option>`).join('')}</select><select id="sort" class="field">${[['manual','Orden manual'],['name','Nombre Aâ€“Z'],['price_asc','Precio menor'],['price_desc','Precio mayor'],['created','MÃ¡s recientes'],['updated','Ãšltima modificaciÃ³n']].map(([k,v])=>`<option value="${k}" ${S.sort===k?'selected':''}>${v}</option>`).join('')}</select><button class="secondary" id="grid">â–¦</button><button class="secondary" id="list">â˜·</button></div><div id="bulkbar"></div><div id="products"></div><div id="pager" class="pager"></div></main></div>`;
+function tusTransfer(file,ticket,onprogress){return new Promise((resolve,reject)=>{if(!ticket.token||!ticket.tusEndpoint)return reject(Error('El almacenamiento no habilitÃ³ carga reanudable'));let meta=[['bucketName',ticket.bucket],['objectName',ticket.key],['contentType',file.type||'application/octet-stream'],['cacheControl','3600']].map(([k,v])=>k+' '+btoa(unescape(encodeURIComponent(v)))).join(',');let location='',offset=0,chunk=6*1024*1024,attempts=0;function req(method,url,headers,body,done){let x=new XMLHttpRequest();x.open(method,url);Object.entries(headers).forEach(([k,v])=>x.setRequestHeader(k,v));x.onload=()=>done(null,x);x.onerror=()=>done(Error('Error de red durante la carga'));x.send(body||null)}function retry(){if(++attempts>5)return reject(Error('No se pudo reanudar la carga después de varios intentos'));req('HEAD',location,{'Tus-Resumable':'1.0.0'},null,(err,x)=>{if(err||x.status<200||x.status>=300)return setTimeout(retry,1000*attempts);offset=Number(x.getResponseHeader('Upload-Offset')||0);send()})}function send(){if(offset>=file.size)return resolve();let end=Math.min(offset+chunk,file.size),part=file.slice(offset,end),before=offset;let x=new XMLHttpRequest();x.open('PATCH',location);x.setRequestHeader('Tus-Resumable','1.0.0');x.setRequestHeader('Upload-Offset',String(offset));x.setRequestHeader('Content-Type','application/offset+octet-stream');x.upload.onprogress=e=>{if(e.lengthComputable&&onprogress)onprogress(Math.min(1,(before+e.loaded)/file.size))};x.onload=()=>{if(x.status>=200&&x.status<300){offset=Number(x.getResponseHeader('Upload-Offset')||end);attempts=0;if(onprogress)onprogress(Math.min(1,offset/file.size));send()}else if(x.status===409||x.status>=500){attempts=0;retry()}else reject(Error('Falló el tramo de carga ('+x.status+')'))};x.onerror=retry;x.send(part)}req('POST',ticket.tusEndpoint,{'Tus-Resumable':'1.0.0','Upload-Length':String(file.size),'Upload-Metadata':meta,'x-signature':ticket.token},null,(err,x)=>{if(err)return reject(err);if(x.status<200||x.status>=300)return reject(Error('No se pudo iniciar la carga reanudable ('+x.status+')'));location=x.getResponseHeader('Location');if(!location)return reject(Error('Storage no devolvió la URL TUS'));if(location.startsWith('/'))location=new URL(location,ticket.tusEndpoint).href;send()})})}
+function transfer(file,ticket,onprogress){if(file.size>6*1024*1024&&ticket.tusEndpoint)return tusTransfer(file,ticket,onprogress);return new Promise((resolve,reject)=>{let xhr=new XMLHttpRequest(),url=ticket.uploadUrl;if(ticket.token&&!url.includes('token='))url+=(url.includes('?')?'&':'?')+'token='+encodeURIComponent(ticket.token);xhr.open('PUT',url);xhr.setRequestHeader('Content-Type',file.type||'application/zip');xhr.upload.onprogress=e=>{if(e.lengthComputable&&onprogress)onprogress(e.loaded/e.total)};xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error('Falló la carga directa ('+xhr.status+')'));xhr.onerror=()=>reject(Error('Error de red durante la carga'));xhr.send(file)})}
+function showLogin(){document.getElementById('app').innerHTML=`<section class="panel login"><div class="brand">Administración del catálogo</div><p class="muted">Acceso privado</p><form id="login"><label class="formrow">Contraseña<input class="field" type="password" name="password" required autofocus></label><button>Ingresar</button><p id="err" class="muted"></p></form></section>`;document.getElementById('login').onsubmit=async e=>{e.preventDefault();try{await api('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:new FormData(e.target).get('password')})});render()}catch(x){document.getElementById('err').textContent=x.message}}}
+async function render(){try{S.summary=await api('/api/admin/summary');cats=(await api('/api/admin/categories')).items.map(c=>[c.slug,c.name])}catch{return}document.getElementById('app').innerHTML=`<header class="top"><div><div class="brand">CatÃ¡logo</div><div class="muted">Administración privada</div></div><div class="actions"><button class="secondary" id="bulkUpload">ï¼‹ Carga masiva</button><button id="add">ï¼‹ Producto</button></div></header><section class="stats">${[['Productos',S.summary.total],['Pendientes de completar',S.summary.incomplete],['Publicados',S.summary.published],['Sin publicar',S.summary.total-S.summary.published]].map(([a,b])=>`<div class="stat"><span class="muted">${a}</span><b>${b}</b></div>`).join('')}</section><div class="layout"><aside class="side"><button class="nav ${!S.category?'active':''}" data-cat="">Todo el catálogo <span>${S.summary.total}</span></button>${S.summary.categories.map(c=>`<button class="nav ${S.category===c.slug?'active':''}" data-cat="${c.slug}">${esc(c.name)} <span>${c.count}</span></button>`).join('')}<button class="nav" id="backup">Descargar respaldo</button><button class="nav" id="restore">Restaurar ZIP</button><button class="nav" id="export">Exportar JSON</button><button class="nav" id="logout">Cerrar sesión</button></aside><main class="main"><div class="toolbar"><input id="search" class="field" placeholder="Buscar productos…" value="${esc(S.q)}"><select id="status" class="field"><option value="">Todos los estados</option>${Object.entries(stateNames).map(([k,v])=>`<option value="${k}" ${S.status===k?'selected':''}>${v}</option>`).join('')}</select><select id="sort" class="field">${[['manual','Orden manual'],['name','Nombre Aâ€“Z'],['price_asc','Precio menor'],['price_desc','Precio mayor'],['created','Más recientes'],['updated','Última modificación']].map(([k,v])=>`<option value="${k}" ${S.sort===k?'selected':''}>${v}</option>`).join('')}</select><button class="secondary" id="grid">â–¦</button><button class="secondary" id="list">â˜·</button></div><div id="bulkbar"></div><div id="products"></div><div id="pager" class="pager"></div></main></div>`;
 document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{S.category=b.dataset.cat||null;S.page=1;load()});document.getElementById('add').onclick=()=>editor();document.getElementById('bulkUpload').onclick=bulkUpload;document.getElementById('search').oninput=e=>{S.q=e.target.value;S.page=1;load()};document.getElementById('status').onchange=e=>{S.status=e.target.value;load()};document.getElementById('sort').onchange=e=>{S.sort=e.target.value;load()};document.getElementById('grid').onclick=()=>{S.mode='grid';load()};document.getElementById('list').onclick=()=>{S.mode='list';load()};document.getElementById('logout').onclick=async()=>{await api('/api/admin/logout',{method:'POST'});showLogin()};document.getElementById('backup').onclick=()=>download('/api/admin/backup','catalogo-respaldo.zip');document.getElementById('restore').onclick=restoreDialog;document.getElementById('export').onclick=()=>download('/api/admin/export'+(S.category?'?category='+S.category:''),'catalogo.json');load()}
 async function download(url,name){try{let r=await fetch(url,{credentials:'same-origin'});if(!r.ok)throw Error('No se pudo descargar');let a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=name;a.click();URL.revokeObjectURL(a.href)}catch(e){toast(e.message)}}
-function restoreDialog(){document.getElementById('overlay').innerHTML=`<div class="modal"><section class="dialog"><h2>Restaurar catÃ¡logo</h2><p>La restauraciÃ³n reemplaza productos, categorÃ­as, historial e imÃ¡genes actuales. ElegÃ­ un ZIP creado desde este administrador.</p><input id="restoreFile" type="file" accept=".zip,application/zip"><div id="restoreProgress" class="notice"></div><div class="actions"><button id="restoreGo" disabled>Validar y restaurar</button><button class="secondary" id="restoreCancel">Cancelar</button></div></section></div>`;let f=document.getElementById('restoreFile');f.onchange=()=>document.getElementById('restoreGo').disabled=!f.files.length;document.getElementById('restoreCancel').onclick=()=>document.getElementById('overlay').innerHTML='';document.getElementById('restoreGo').onclick=async()=>{let file=f.files[0];if(!file||!confirm('La restauraciÃ³n reemplazarÃ¡ el catÃ¡logo actual. Â¿Continuar?'))return;let b=document.getElementById('restoreGo'),p=document.getElementById('restoreProgress');b.disabled=true;try{p.textContent='Subiendo respaldoâ€¦';let t=await uploadTicket(file,'backup');await transfer(file,t,x=>p.textContent='Subiendo respaldo '+Math.round(x*100)+'%');let confirmText=prompt('EscribÃ­ RESTAURAR CATÃLOGO para confirmar el reemplazo completo');if(confirmText!=='RESTAURAR CATÃLOGO')throw Error('RestauraciÃ³n cancelada');p.textContent='Validando imÃ¡genes y reemplazando catÃ¡logoâ€¦';let result=await api('/api/admin/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:t.key,confirm:confirmText})});toast(`${result.products} productos restaurados`);document.getElementById('overlay').innerHTML='';render()}catch(e){p.textContent=e.message;b.disabled=false}}}
+function restoreDialog(){document.getElementById('overlay').innerHTML=`<div class="modal"><section class="dialog"><h2>Restaurar catálogo</h2><p>La restauración reemplaza productos, categorías, historial e imágenes actuales. Elegí un ZIP creado desde este administrador.</p><input id="restoreFile" type="file" accept=".zip,application/zip"><div id="restoreProgress" class="notice"></div><div class="actions"><button id="restoreGo" disabled>Validar y restaurar</button><button class="secondary" id="restoreCancel">Cancelar</button></div></section></div>`;let f=document.getElementById('restoreFile');f.onchange=()=>document.getElementById('restoreGo').disabled=!f.files.length;document.getElementById('restoreCancel').onclick=()=>document.getElementById('overlay').innerHTML='';document.getElementById('restoreGo').onclick=async()=>{let file=f.files[0];if(!file||!confirm('La restauración reemplazará el catálogo actual. ¿Continuar?'))return;let b=document.getElementById('restoreGo'),p=document.getElementById('restoreProgress');b.disabled=true;try{p.textContent='Subiendo respaldo…';let t=await uploadTicket(file,'backup');await transfer(file,t,x=>p.textContent='Subiendo respaldo '+Math.round(x*100)+'%');let confirmText=prompt('Escribí RESTAURAR CATÃLOGO para confirmar el reemplazo completo');if(confirmText!=='RESTAURAR CATÃLOGO')throw Error('Restauración cancelada');p.textContent='Validando imágenes y reemplazando catálogo…';let result=await api('/api/admin/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:t.key,confirm:confirmText})});toast(`${result.products} productos restaurados`);document.getElementById('overlay').innerHTML='';render()}catch(e){p.textContent=e.message;b.disabled=false}}}
 async function load(){try{let p=new URLSearchParams({q:S.q,status:S.status,sort:S.sort,page:S.page,limit:100});if(S.category)p.set('category',S.category);let d=await api('/api/admin/products?'+p);S.items=d.items;drawProducts(d)}catch(e){}}
-function drawProducts(d){let host=document.getElementById('products');document.getElementById('bulkbar').innerHTML=S.selected.size?`<div class="panel selection">${S.selected.size} seleccionados <select class="field" id="bulkcat"><option value="">Cambiar categorÃ­aâ€¦</option>${cats.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`)}</select><button class="secondary" id="pub">Publicar</button><button class="secondary" id="unpub">Despublicar</button><button class="danger" id="delbulk">Eliminar</button><button class="secondary" id="clear">Limpiar</button></div>`:'';
+function drawProducts(d){let host=document.getElementById('products');document.getElementById('bulkbar').innerHTML=S.selected.size?`<div class="panel selection">${S.selected.size} seleccionados <select class="field" id="bulkcat"><option value="">Cambiar categorÃ­a…</option>${cats.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`)}</select><button class="secondary" id="pub">Publicar</button><button class="secondary" id="unpub">Despublicar</button><button class="danger" id="delbulk">Eliminar</button><button class="secondary" id="clear">Limpiar</button></div>`:'';
 if(!d.items.length){host.innerHTML='<div class="panel empty">No hay productos para mostrar.<br><button id="emptyadd" style="margin-top:14px">ï¼‹ Agregar producto</button></div>';document.getElementById('emptyadd').onclick=()=>editor();}
 else if(S.mode==='grid')host.innerHTML=`<div class="grid">${d.items.map(card).join('')}</div>`;else host.innerHTML=`<table class="list"><thead><tr><th><input type="checkbox" id="all"></th><th>Foto</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Estado</th><th></th></tr></thead><tbody>${d.items.map(r=>`<tr><td><input type="checkbox" data-select="${r.id}" ${S.selected.has(r.id)?'checked':''}></td><td>${r.image_id?`<img src="${r.imageUrl}">`:''}</td><td><input class="field" data-qname="${r.id}" value="${esc(r.name)}"></td><td>${esc(r.category.name)}</td><td><input class="field" data-qprice="${r.id}" type="number" min="0.01" step="0.01" value="${r.price??''}"></td><td><span class="badge">${stateNames[r.status]}</span></td><td><button class="secondary" data-qsave="${r.id}">Guardar</button> <button class="secondary" data-edit="${r.id}">Editar</button></td></tr>`).join('')}</tbody></table>`;
 document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editor(S.items.find(x=>x.id===b.dataset.edit)));document.querySelectorAll('[data-qsave]').forEach(b=>b.onclick=()=>quickSave(b.dataset.qsave));document.querySelectorAll('[data-select]').forEach(x=>x.onchange=()=>{x.checked?S.selected.add(x.dataset.select):S.selected.delete(x.dataset.select);drawProducts(d)});let all=document.getElementById('all');if(all)all.onchange=()=>{d.items.forEach(x=>all.checked?S.selected.add(x.id):S.selected.delete(x.id));drawProducts(d)};
