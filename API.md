@@ -24,7 +24,7 @@ Devuelve el mismo producto o 404. `imageUrl` es una ruta absoluta estable de API
 
 ## API administrativa
 
-Todas las rutas `/api/admin/*` salvo el inicio de sesión requieren cookie de sesión. Inicio de sesión tiene límite de intentos por IP persistido en PostgreSQL; la cookie estÃ¡ firmada, HttpOnly, Secure bajo HTTPS y SameSite Strict. Operaciones mutables validan el origen.
+Todas las rutas `/api/admin/*` salvo el inicio de sesión requieren cookie de sesión. Inicio de sesión tiene límite de intentos por IP persistido en PostgreSQL; la cookie está firmada, HttpOnly, Secure bajo HTTPS y SameSite Strict. Operaciones mutables validan el origen.
 
 - `POST /api/admin/login` JSON `{ "password": "..." }`; establece la cookie.
 - `POST /api/admin/logout`
@@ -36,7 +36,7 @@ Todas las rutas `/api/admin/*` salvo el inicio de sesión requieren cookie de se
 - `POST /api/admin/images/upload-ticket` JSON `{ "name":"foto.jpg", "type":"image/jpeg", "size":45000 }`; devuelve `key`, `uploadUrl`, `token`, `tusEndpoint` y `bucket`. Hasta 6 MiB: PUT a `uploadUrl`, token en query si falta. Más de 6 MiB: TUS `POST tusEndpoint` con `Tus-Resumable: 1.0.0`, `Upload-Length`, `Upload-Metadata` (base64 UTF-8 de `bucketName`, `objectName`, `contentType`, `cacheControl`), `x-signature: token`; después PATCH a `Location` con `Upload-Offset` y `Content-Type: application/offset+octet-stream`. Los fragmentos son de 6 MiB; el cliente de la interfaz reintenta desde el offset devuelto.
 - `POST /api/admin/images/check` JSON `{ "digests":["sha256 hex..."] }` busca duplicados exactos existentes.
 - `GET /api/admin/images/{id}` devuelve miniatura solo con sesión.
-- `POST /api/admin/products` multipart: `name`, `price`, `category_id`, `status`, `image_key` (ticket ya subido; `image` multipart todavía admitida para fotos pequeÃ±as).
+- `POST /api/admin/products` multipart: `name`, `price`, `category_id`, `status`, `image_key` (ticket ya subido; `image` multipart todavía admitida para fotos pequeñas).
 - `PATCH /api/admin/products/{id}` multipart opcional: `name`, `price`, `category_id`, `status`, `image_key`/`image`.
 - `POST /api/admin/products/{id}/duplicate`; crea borrador.
 - `GET /api/admin/products/{id}/history`
@@ -44,12 +44,12 @@ Todas las rutas `/api/admin/*` salvo el inicio de sesión requieren cookie de se
 - `POST /api/admin/products/bulk` JSON `{ "ids":[...], "action":"publish" }`; acciones `category` (valor slug), `publish`, `unpublish`, `delete`.
 - `POST /api/admin/products/reorder` JSON `{ "ids":[...] }`.
 - `GET /api/admin/export?category=bazar` exporta metadatos JSON. No incluye fotos binarias.
-- `POST /api/admin/import` multipart `file` JSON compatible; inserta IDs nuevos como pendientes y rechaza colisiones. No recupera imágenes; para recuperaciÃ³n completa usÃ¡ ZIP.
+- `POST /api/admin/import` multipart `file` JSON compatible; inserta IDs nuevos como pendientes y rechaza colisiones. No recupera imágenes; para recuperación completa usá ZIP.
 - `GET /api/admin/backup` descarga ZIP integral `catalog-backup-v2` con imágenes, productos, categorías, estados e historial.
-- `POST /api/admin/images/upload-ticket` admite tambiÃ©n `{ "type":"application/zip", "size":..., "purpose":"backup" }` para preparar una carga de respaldo.
-- `POST /api/admin/restore` JSON `{ "key":"incoming/backups/...zip", "confirm":"RESTAURAR CATÁLOGO" }`. Valida el ZIP y reemplaza todo el catálogo en una transacciÃ³n. Usar solo desde la interfaz, tras respaldo previo.
+- `POST /api/admin/images/upload-ticket` admite también `{ "type":"application/zip", "size":..., "purpose":"backup" }` para preparar una carga de respaldo.
+- `POST /api/admin/restore` JSON `{ "key":"incoming/backups/...zip", "confirm":"RESTAURAR CATÁLOGO" }`. Valida el ZIP y reemplaza todo el catálogo en una transacción. Usar solo desde la interfaz, tras respaldo previo.
 
-Los archivos de Storage son privados y solo el backend usa la clave de servicio. La respuesta pública de imagen actÃºa como URL estable de proxy; el bucket no expone URLs públicas directas.
+Los archivos de Storage son privados y solo el backend usa la clave de servicio. La respuesta pública de imagen actúa como URL estable de proxy; el bucket no expone URLs públicas directas.
 
 ## Consumo desde la web comercial
 
